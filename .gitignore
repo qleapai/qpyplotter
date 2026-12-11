@@ -1,0 +1,8 @@
+__pycache__/
+*.py[cod]
+*.hdf5
+*.h5
+*.nc
+*_converted.*
+qpyplotter_exports/
+.venv/

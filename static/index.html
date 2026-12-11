@@ -1,0 +1,304 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>qpyplotter</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">qpy<span>plotter</span></div>
+  <div class="filebox">
+    <button id="btn-browse" class="primary">Open file…</button>
+    <span id="cur-file" class="muted">no file loaded</span>
+  </div>
+  <div class="spacer"></div>
+  <button id="btn-batch" title="Convert every object in this file to conventional units at once">Batch convert all</button>
+  <button id="btn-converter">Unit calculator</button>
+</header>
+
+<main>
+  <!-- ================= LEFT: contents ================= -->
+  <aside class="panel left">
+    <h2>File contents</h2>
+    <div id="obj-list" class="list"><p class="muted pad">Open a QuantumATK <code>.hdf5</code> results file, or a <code>.txt</code> exported from a NanoLab plot.</p></div>
+
+    <h2>Curves <span id="trace-count" class="muted"></span></h2>
+    <div class="row tight">
+      <input id="trace-filter" type="text" placeholder="filter (e.g. Fe d)">
+      <button id="tr-all" class="mini">all</button>
+      <button id="tr-none" class="mini">none</button>
+    </div>
+    <div id="trace-list" class="list traces"></div>
+  </aside>
+
+  <!-- ================= CENTRE: plot ================= -->
+  <section class="plotwrap">
+    <div class="plotbar">
+      <span id="plot-status" class="muted">—</span>
+      <div class="spacer"></div>
+      <label class="inline">format
+        <select id="exp-fmt"><option>png</option><option>pdf</option><option>svg</option><option>eps</option><option>tif</option></select>
+      </label>
+      <label class="inline">dpi <input id="exp-dpi" type="number" value="600" min="72" max="2400" step="50"></label>
+      <button id="btn-export-fig" class="primary">Save figure</button>
+      <label class="inline">data
+        <select id="exp-data-fmt">
+          <option value="csv">csv</option>
+          <option value="tsv">tsv</option>
+          <option value="dat">dat (spaces)</option>
+          <option value="json">json</option>
+        </select>
+      </label>
+      <button id="btn-export-data">Save data</button>
+      <button id="btn-export-script">Save script</button>
+    </div>
+    <div id="plot-area"><div class="placeholder">Select a dataset to plot</div></div>
+    <div id="msg" class="msg"></div>
+  </section>
+
+  <!-- ================= RIGHT: controls ================= -->
+  <aside class="panel right">
+    <nav class="tabs">
+      <button data-tab="tab-units" class="active">Units</button>
+      <button data-tab="tab-style">Style</button>
+      <button data-tab="tab-axes">Axes</button>
+      <button data-tab="tab-series">Curves</button>
+      <button data-tab="tab-grid">Grid / VESTA</button>
+      <button data-tab="tab-analysis">Analysis</button>
+    </nav>
+
+    <!-- ---------- units ---------- -->
+    <div id="tab-units" class="tabpane active">
+      <div class="native" id="native-info"></div>
+      <label>X quantity unit
+        <select id="x-unit"></select>
+      </label>
+      <label>Y quantity unit
+        <select id="y-unit"></select>
+      </label>
+      <label>Energy reference
+        <select id="x-shift">
+          <option value="none">as stored in file</option>
+          <option value="fermi">shift so E_F = 0</option>
+        </select>
+      </label>
+      <label>Custom X offset (in target unit)
+        <input id="x-shift-custom" type="number" step="any" placeholder="0">
+      </label>
+      <hr>
+      <label>Gaussian broadening FWHM (X units)
+        <input id="broaden" type="number" step="any" value="0" min="0">
+      </label>
+      <label>Divide Y by (per atom / per f.u.)
+        <input id="normalize" type="number" step="any" value="1" min="0.0001">
+      </label>
+      <label class="check"><input id="sum-traces" type="checkbox"> sum the selected curves into one</label>
+      <label class="check"><input id="spin-mirror" type="checkbox"> mirror alternate curves below zero (spin up / down)</label>
+      <label class="check"><input id="fermi-line" type="checkbox" checked> draw Fermi reference line</label>
+    </div>
+
+    <!-- ---------- style ---------- -->
+    <div id="tab-style" class="tabpane">
+      <label>Preset
+        <select id="fig-style"></select>
+      </label>
+      <div class="row">
+        <label>width (cm)<input id="fig-w" type="number" step="0.1" value="8.5"></label>
+        <label>height (cm)<input id="fig-h" type="number" step="0.1" value="6.5"></label>
+      </div>
+      <div class="row">
+        <label>font size<input id="fig-fs" type="number" step="0.5" value="8"></label>
+        <label>line width<input id="fig-lw" type="number" step="0.1" value="1.0"></label>
+      </div>
+      <label>font family
+        <select id="fig-font">
+          <option>Arial</option><option>Helvetica</option><option>DejaVu Sans</option>
+          <option>Times New Roman</option><option>Calibri</option><option>Segoe UI</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>tick direction
+          <select id="tick-dir"><option>in</option><option>out</option><option>inout</option></select>
+        </label>
+        <label class="check inlinecheck"><input id="ticks-all" type="checkbox" checked> ticks on all sides</label>
+      </div>
+      <label class="check"><input id="fig-transparent" type="checkbox"> transparent background</label>
+      <hr>
+      <label>Default curve style
+        <select id="ser-style"><option value="line">line</option><option value="scatter">scatter</option></select>
+      </label>
+      <div class="row">
+        <label>line style
+          <select id="ser-ls"><option value="-">solid</option><option value="--">dashed</option><option value="-.">dash-dot</option><option value=":">dotted</option></select>
+        </label>
+        <label>marker
+          <select id="ser-marker"><option value="">none</option><option value="o">o</option><option value="s">s</option><option value="^">^</option><option value="v">v</option><option value="D">D</option><option value="+">+</option><option value="x">x</option></select>
+        </label>
+      </div>
+      <div class="row">
+        <label>alpha<input id="ser-alpha" type="number" step="0.05" min="0" max="1" value="1"></label>
+        <label>marker size<input id="ser-ms" type="number" step="0.5" value="3"></label>
+      </div>
+      <label class="check"><input id="ser-fill" type="checkbox"> fill under curves</label>
+      <label>fill alpha<input id="ser-fillalpha" type="number" step="0.05" min="0" max="1" value="0.2"></label>
+      <hr>
+      <label>Colour palette
+        <select id="palette">
+          <option value="okabe">Okabe–Ito (colour-blind safe)</option>
+          <option value="tab10">matplotlib tab10</option>
+          <option value="warm">warm sequence</option>
+          <option value="mono">greyscale</option>
+        </select>
+      </label>
+      <hr>
+      <label class="check"><input id="leg-show" type="checkbox" checked> show legend</label>
+      <div class="row">
+        <label>location
+          <select id="leg-loc">
+            <option>best</option><option>upper right</option><option>upper left</option>
+            <option>lower left</option><option>lower right</option><option>center right</option>
+            <option>upper center</option><option>lower center</option>
+          </select>
+        </label>
+        <label>columns<input id="leg-ncol" type="number" min="1" max="6" value="1"></label>
+      </div>
+      <label class="check"><input id="leg-frame" type="checkbox"> legend frame</label>
+    </div>
+
+    <!-- ---------- axes ---------- -->
+    <div id="tab-axes" class="tabpane">
+      <label>X label<input id="ax-xlabel" type="text" placeholder="auto from units"></label>
+      <label>Y label<input id="ax-ylabel" type="text" placeholder="auto from units"></label>
+      <label>Title<input id="ax-title" type="text"></label>
+      <div class="row">
+        <label>x min<input id="ax-xmin" type="number" step="any"></label>
+        <label>x max<input id="ax-xmax" type="number" step="any"></label>
+      </div>
+      <div class="row">
+        <label>y min<input id="ax-ymin" type="number" step="any"></label>
+        <label>y max<input id="ax-ymax" type="number" step="any"></label>
+      </div>
+      <div class="row">
+        <label class="check inlinecheck"><input id="ax-xlog" type="checkbox"> log x</label>
+        <label class="check inlinecheck"><input id="ax-ylog" type="checkbox"> log y</label>
+      </div>
+      <div class="row">
+        <label class="check inlinecheck"><input id="ax-invx" type="checkbox"> invert x</label>
+        <label class="check inlinecheck"><input id="ax-invy" type="checkbox"> invert y</label>
+      </div>
+      <div class="row">
+        <label class="check inlinecheck"><input id="ax-grid" type="checkbox"> grid</label>
+        <label class="check inlinecheck"><input id="ax-minor" type="checkbox" checked> minor ticks</label>
+      </div>
+      <div class="row">
+        <label>max x ticks<input id="ax-nxticks" type="number" min="2" max="20" placeholder="auto"></label>
+        <label>max y ticks<input id="ax-nyticks" type="number" min="2" max="20" placeholder="auto"></label>
+      </div>
+      <div class="row">
+        <label class="check inlinecheck"><input id="sp-top" type="checkbox" checked> top spine</label>
+        <label class="check inlinecheck"><input id="sp-right" type="checkbox" checked> right spine</label>
+      </div>
+    </div>
+
+    <!-- ---------- per-curve ---------- -->
+    <div id="tab-series" class="tabpane">
+      <p class="muted">Per-curve colour, width and style. Blank fields fall back to the defaults on the Style tab.</p>
+      <div id="series-editor"></div>
+    </div>
+
+    <!-- ---------- grid ---------- -->
+    <div id="tab-grid" class="tabpane">
+      <div id="grid-info" class="native">Select a 3D grid object (electron difference density, potential, …).</div>
+      <label>Spin component
+        <select id="g-comp"></select>
+      </label>
+      <label>Value unit
+        <select id="g-unit"></select>
+      </label>
+      <label>Plot mode
+        <select id="g-mode">
+          <option value="planar">planar average along an axis</option>
+          <option value="line">line profile</option>
+          <option value="slice">2D slice (heat map)</option>
+        </select>
+      </label>
+      <div class="row">
+        <label>axis / normal
+          <select id="g-axis"><option value="a">a</option><option value="b">b</option><option value="c" selected>c</option></select>
+        </label>
+        <label>length unit
+          <select id="g-lunit"><option>Angstrom</option><option>Bohr</option><option>nm</option></select>
+        </label>
+      </div>
+      <label id="lbl-macro">Macroscopic average period (0 = off)
+        <input id="g-macro" type="number" step="any" value="0" min="0">
+      </label>
+      <label id="lbl-frac">Slice position (fraction of axis)
+        <input id="g-frac" type="range" min="0" max="1" step="0.005" value="0.5">
+        <span id="g-frac-val" class="muted">0.500</span>
+      </label>
+      <div class="row" id="row-cmap">
+        <label>colormap
+          <select id="g-cmap">
+            <option>bwr</option><option>RdBu_r</option><option>seismic</option><option>coolwarm</option>
+            <option>viridis</option><option>plasma</option><option>inferno</option><option>magma</option>
+            <option>jet</option><option>turbo</option><option>gray</option>
+          </select>
+        </label>
+        <label>levels<input id="g-levels" type="number" min="5" max="201" value="41"></label>
+      </div>
+      <div class="row" id="row-clip">
+        <label>colour clip quantile<input id="g-clip" type="number" step="0.001" min="0.5" max="1" value="0.999"></label>
+        <label class="check inlinecheck"><input id="g-sym" type="checkbox" checked> symmetric scale</label>
+      </div>
+      <hr>
+      <h3>Export volumetric data</h3>
+      <p class="muted">Written in the value unit selected above; the cell and atoms travel with the file, so VESTA opens it directly.</p>
+      <div class="btnrow">
+        <button data-gfmt="cube">Gaussian .cube</button>
+        <button data-gfmt="chgcar">VASP CHGCAR</button>
+        <button data-gfmt="xsf">XCrySDen .xsf</button>
+        <button data-gfmt="grd">VESTA .grd</button>
+      </div>
+      <label class="check"><input id="g-volmul" type="checkbox" checked> CHGCAR: multiply by cell volume (VASP convention)</label>
+      <hr>
+      <h3>Export structure</h3>
+      <div class="btnrow">
+        <button data-sfmt="poscar">POSCAR</button>
+        <button data-sfmt="cif">CIF</button>
+        <button data-sfmt="xyz">XYZ</button>
+        <button data-sfmt="xsf">XSF</button>
+      </div>
+    </div>
+
+    <!-- ---------- analysis ---------- -->
+    <div id="tab-analysis" class="tabpane">
+      <p class="muted">Band centres, integrated states and extrema for the selected curves, in the units currently displayed.</p>
+      <div class="row">
+        <label>from X<input id="an-lo" type="number" step="any" placeholder="min"></label>
+        <label>to X<input id="an-hi" type="number" step="any" placeholder="0 for occupied"></label>
+      </div>
+      <button id="btn-analyse" class="primary wide">Compute</button>
+      <div id="analysis-out"></div>
+    </div>
+  </aside>
+</main>
+
+<!-- ================= modals ================= -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <div class="modal-head"><h2 id="modal-title">Open file</h2><button id="modal-close">×</button></div>
+    <div id="modal-body"></div>
+  </div>
+</div>
+
+<div id="export-dir-bar" class="dirbar">
+  <label>Export folder<input id="out-dir" type="text" placeholder="(defaults to ~/qpyplotter_exports)"></label>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>
